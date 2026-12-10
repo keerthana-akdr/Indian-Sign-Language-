@@ -1,0 +1,307 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceBridge | SignBridge</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f3f7fb;
+            color: #172b4d;
+            margin: 0;
+            padding: 24px;
+        }
+
+        main {
+            max-width: 760px;
+            margin: auto;
+        }
+
+        .card {
+            background: white;
+            padding: 24px;
+            margin: 18px 0;
+            border-radius: 14px;
+            box-shadow: 0 3px 12px #00000012;
+        }
+
+        h1, h2 {
+            color: #155e75;
+        }
+
+        button, a {
+            display: inline-block;
+            padding: 12px 16px;
+            margin: 6px 4px 6px 0;
+            border: none;
+            border-radius: 8px;
+            background: #0f766e;
+            color: white;
+            text-decoration: none;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        textarea {
+            width: 100%;
+            box-sizing: border-box;
+            min-height: 110px;
+            padding: 12px;
+            font-size: 16px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+        }
+
+        #status {
+            color: #475569;
+        }
+
+        #signArea {
+            min-height: 70px;
+            padding: 14px;
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+
+<body>
+<main>
+    <h1>VoiceBridge + SignBridge</h1>
+    <p>Accessible communication in one place.</p>
+
+    <div class="card">
+        <h2>1. Speech to Text</h2>
+        <p>Press the microphone button and speak.</p>
+
+        <button onclick="startListening()">🎤 Start Speaking</button>
+        <button onclick="stopListening()">Stop</button>
+
+        <label for="speechText">Recognized text (you can edit this):</label>
+        <textarea id="speechText"
+                  placeholder="Your spoken words will appear here..."></textarea>
+
+        <p id="status" role="status">Ready.</p>
+
+        <button onclick="speakText()">🔊 Speak Text</button>
+        <button onclick="showSignArea()">Show ISL Area</button>
+    </div>
+
+    <div class="card">
+        <h2>2. Indian Sign Language</h2>
+        <p>
+            This area is for verified ISL sign videos or phrase clips.
+            It does not automatically translate text into ISL yet.
+        </p>
+
+        <div id="signArea">
+            Your verified ISL sign video will appear here once connected.
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>3. SignBridge Camera Recognition</h2>
+        <p>
+            Your existing RTSLR camera recognition remains separate
+            while we test this new page.
+        </p>
+
+        <a href="/dynamic/inference">Open SignBridge</a>
+        <button onclick="history.back()">Go Back</button>
+    </div>
+</main>
+
+<script>
+    let recognition = null;
+        
+function startListening() {
+    const SpeechRecognition =
+        window.SpeechRecognition ||
+        window.webkitSpeechRecognition;
+
+    const status = document.getElementById("status");
+    const textBox = document.getElementById("speechText");
+
+    if (!SpeechRecognition) {
+        status.textContent =
+            "Speech recognition is not supported. Try Google Chrome.";
+        return;
+    }
+
+    recognition = new SpeechRecognition();
+
+    recognition.lang = "en-IN";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = function() {
+        status.textContent = "Listening. Speak a full sentence now...";
+    };
+
+    recognition.onaudiostart = function() {
+        status.textContent = "Microphone audio is active. Please speak.";
+    };
+
+    recognition.onspeechstart = function() {
+        status.textContent = "Speech detected. Recognizing...";
+    };
+
+    recognition.onresult = function(event) {
+        let transcript = "";
+
+        for (let i = 0; i < event.results.length; i++) {
+            transcript += event.results[i][0].transcript + " ";
+        }
+
+        textBox.value = transcript.trim();
+
+        status.textContent = event.results[event.results.length - 1].isFinal
+            ? "Speech converted to text successfully."
+            : "Hearing speech...";
+
+    };
+
+    recognition.onerror = function(event) {
+        status.textContent =
+            "Recognition error: " + event.error +
+            ". Check internet and microphone permissions.";
+    };
+
+    recognition.onnomatch = function() {
+        status.textContent =
+            "Speech was heard, but words could not be recognized.";
+    };
+
+    recognition.onend = function() {
+        if (status.textContent.startsWith("Listening") ||
+            status.textContent.startsWith("Hearing") ||
+            status.textContent.startsWith("Microphone") ||
+            status.textContent.startsWith("Speech detected")) {
+            status.textContent =
+                "Recognition stopped. Click Start Speaking to try again.";
+        }
+    };
+
+    try {
+        recognition.start();
+    } catch (error) {
+        status.textContent = "Could not start: " + error.message;
+    }
+}
+
+    function stopListening() {
+        if (recognition) {
+            recognition.stop();
+        }
+    }
+
+    function speakText() {
+        const text = document.getElementById("speechText").value.trim();
+
+        if (!text) {
+            document.getElementById("status").textContent =
+                "Enter or recognize some text first.";
+            return;
+        }
+
+        window.speechSynthesis.cancel();
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = "en-IN";
+
+        window.speechSynthesis.speak(utterance);
+    }
+
+    
+
+function showSignArea() {
+    const text = document.getElementById("speechText").value.trim();
+    const signArea = document.getElementById("signArea");
+
+    if (!text) {
+        signArea.textContent = "Please speak or enter text first.";
+        return;
+    }
+
+    const phrase = text.toLowerCase()
+        .replace(/[.,!?;:]/g, "")
+        .trim();
+
+    // YouTube videos for these two phrases.
+    const signVideos = {
+        "thank you": {
+            id: "W_qFjH-GKzA",
+            start: 0
+        },
+        "help": {
+            id: "d9fEfBJmy0Y",
+            start: 6
+        }
+    };
+
+    // Verified local pictures for the other supported signs.
+    const signImages = {
+       "hello": "/static/isl/hello.png",
+       "yes": "/static/isl/yes.png",
+       "no": "/static/isl/no.png"
+    };
+
+    signArea.replaceChildren();
+
+    const heading = document.createElement("p");
+    heading.textContent = "Spoken text: " + text;
+    signArea.appendChild(heading);
+
+    if (signVideos[phrase]) {
+        const sign = signVideos[phrase];
+
+        const frame = document.createElement("iframe");
+        frame.src =
+            "https://www.youtube-nocookie.com/embed/" +
+            sign.id + "?start=" + sign.start;
+        frame.title = "ISL sign for " + phrase;
+        frame.width = "480";
+        frame.height = "270";
+        frame.style.maxWidth = "100%";
+        frame.setAttribute("allowfullscreen", "");
+        frame.setAttribute(
+            "allow",
+            "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        );
+
+        signArea.appendChild(frame);
+        return;
+    }
+
+    if (signImages[phrase]) {
+        const img = document.createElement("img");
+        img.src = signImages[phrase];
+        img.alt = "ISL sign for " + phrase;
+        img.style.width = "220px";
+        img.style.maxWidth = "100%";
+
+        img.onerror = function() {
+            const message = document.createElement("p");
+            message.textContent =
+                "The sign picture is not available yet. Check the image file.";
+            signArea.appendChild(message);
+            img.remove();
+        };
+
+        signArea.appendChild(img);
+        return;
+    }
+
+    const message = document.createElement("p");
+    message.textContent =
+        "No sign asset is configured for this exact phrase yet. " +
+        "Try: Thank you, Help, Hello, Yes, or No.";
+    signArea.appendChild(message);
+}
+</script>
+</body>
+</html>
